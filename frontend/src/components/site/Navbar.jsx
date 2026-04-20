@@ -27,10 +27,16 @@ export default function Navbar() {
       }`}
     >
       <div className="max-w-7xl mx-auto px-6 md:px-12 h-20 flex items-center justify-between">
-        <a href="#" className="flex items-center gap-2.5 group" data-testid="brand-logo">
-          <div className="h-10 w-10 rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 grid place-items-center shadow-sm group-hover:scale-105 transition-transform">
-            <Sparkles className="h-5 w-5 text-white" strokeWidth={2.5} />
-          </div>
+        <a href="#" className="flex items-center gap-3 group" data-testid="brand-logo">
+          <div
+            className="h-11 w-11 rounded-2xl bg-slate-900 shadow-sm group-hover:scale-105 transition-transform ring-1 ring-slate-900/10 bg-center bg-no-repeat"
+            style={{
+              backgroundImage: "url('/brand/logo.jpeg')",
+              backgroundSize: "180%",
+              backgroundPosition: "center 38%",
+            }}
+            aria-label="Pristine Window Cleaning logo"
+          />
           <div className="leading-tight">
             <div className="font-heading font-extrabold text-slate-900 text-lg tracking-tight">
               Pristine

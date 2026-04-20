@@ -1,28 +1,33 @@
 const IMAGES = [
   {
-    url: "https://images.pexels.com/photos/31435403/pexels-photo-31435403.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
-    alt: "Hand cleaning window with squeegee outdoors",
+    url: "/gallery/sunset-clean-01.jpeg",
+    alt: "Spotless picture window reflecting a New Mexico sunset",
     span: "md:col-span-6 md:row-span-2",
+    label: "Pristine finish · White Rock, NM",
   },
   {
-    url: "https://images.unsplash.com/photo-1775654063422-54e0a71578ad?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjd8MHwxfHNlYXJjaHwzfHxwcm9mZXNzaW9uYWwlMjB3aW5kb3clMjBjbGVhbmluZyUyMHNxdWVlZ2VlfGVufDB8fHx8MTc3NjY2NjQzMnww&ixlib=rb-4.1.0&q=85",
-    alt: "Professional cleaning tall windows",
+    url: "/gallery/sunset-clean-02.jpeg",
+    alt: "Crystal-clear living room window at golden hour",
     span: "md:col-span-3",
+    label: "After",
   },
   {
-    url: "https://images.unsplash.com/photo-1759355787121-eaef014a501d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzF8MHwxfHNlYXJjaHwxfHxjbGVhbiUyMG1vZGVybiUyMGhvdXNlJTIwZXh0ZXJpb3IlMjBicmlnaHQlMjBzdW5saWdodHxlbnwwfHx8fDE3NzY2NjY0MzJ8MA&ixlib=rb-4.1.0&q=85",
-    alt: "Bright home exterior after wash",
+    url: "/gallery/in-progress-interior.jpeg",
+    alt: "Technician hand-washing an interior window",
     span: "md:col-span-3",
+    label: "In progress",
   },
   {
-    url: "https://images.pexels.com/photos/634007/pexels-photo-634007.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
-    alt: "Cleaning large glass pane indoors",
+    url: "/gallery/water-fed-pole.jpeg",
+    alt: "Professional Xero Pro water-fed pole cleaning an exterior window",
     span: "md:col-span-3",
+    label: "Pure-water pole",
   },
   {
-    url: "https://images.unsplash.com/photo-1771371097061-3befd4b71b59?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTJ8MHwxfHNlYXJjaHwzfHxtb2Rlcm4lMjBicmlnaHQlMjBsaXZpbmclMjByb29tJTIwbGFyZ2UlMjB3aW5kb3dzfGVufDB8fHx8MTc3NjY2NjQ0Mnww&ixlib=rb-4.1.0&q=85",
-    alt: "Bright living room with clean windows",
+    url: "/gallery/sunset-clean-01.jpeg",
+    alt: "Streak-free finish at sunset",
     span: "md:col-span-3",
+    label: "Streak-free",
   },
 ];
 
@@ -45,7 +50,7 @@ export default function Gallery() {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-12 md:auto-rows-[200px] gap-4 reveal">
+        <div className="grid grid-cols-2 md:grid-cols-12 md:auto-rows-[220px] gap-4 reveal">
           {IMAGES.map((img, i) => (
             <div
               key={i}
@@ -58,7 +63,15 @@ export default function Gallery() {
                 loading="lazy"
                 className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-900/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-900/70 via-slate-900/0 to-transparent" />
+              {img.label && (
+                <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between">
+                  <span className="inline-flex items-center gap-2 rounded-full bg-white/95 backdrop-blur-sm px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-sm">
+                    <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
+                    {img.label}
+                  </span>
+                </div>
+              )}
             </div>
           ))}
         </div>

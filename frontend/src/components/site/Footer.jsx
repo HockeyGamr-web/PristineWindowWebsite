@@ -12,6 +12,15 @@ export default function Footer() {
       <div className="max-w-7xl mx-auto px-6 md:px-12 py-20 md:py-28 relative">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-12 md:gap-8">
           <div className="md:col-span-6">
+            <div className="mb-8">
+              <div className="h-32 w-32 md:h-36 md:w-36 rounded-3xl overflow-hidden ring-1 ring-white/10 bg-black shadow-lg">
+                <img
+                  src="/brand/logo.jpeg"
+                  alt="Pristine Window Cleaning logo"
+                  className="h-full w-full object-cover"
+                />
+              </div>
+            </div>
             <h2 className="font-heading text-4xl md:text-5xl lg:text-6xl font-black tracking-tighter leading-[1.05]">
               Let's make your<br />windows <span className="text-brand-300">pristine.</span>
             </h2>

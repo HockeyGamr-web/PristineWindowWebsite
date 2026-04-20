@@ -1,9 +1,7 @@
 import { Droplets, Sun, Layers, CheckCircle2, ArrowUpRight } from "lucide-react";
 
-const SERVICE_IMG_1 =
-  "https://images.pexels.com/photos/634007/pexels-photo-634007.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940";
-const SERVICE_IMG_2 =
-  "https://images.unsplash.com/photo-1759355787121-eaef014a501d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzF8MHwxfHNlYXJjaHwxfHxjbGVhbiUyMG1vZGVybiUyMGhvdXNlJTIwZXh0ZXJpb3IlMjBicmlnaHQlMjBzdW5saWdodHxlbnwwfHx8fDE3NzY2NjY0MzJ8MA&ixlib=rb-4.1.0&q=85";
+const SERVICE_IMG_1 = "/gallery/in-progress-interior.jpeg";
+const SERVICE_IMG_2 = "/gallery/sunset-clean-02.jpeg";
 
 const promises = [
   "Inside & outside cleaning",
