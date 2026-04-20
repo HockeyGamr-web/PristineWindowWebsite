@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException
+from fastapi import FastAPI, APIRouter, HTTPException, Header, BackgroundTasks, Depends
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -8,13 +8,20 @@ from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict, EmailStr
 from typing import List, Optional
 import uuid
+import asyncio
 from datetime import datetime, timezone, date
+
+from notifications import (
+    send_email_notification,
+    send_sms_notification,
+    format_booking_email,
+    format_booking_sms,
+)
 
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
@@ -74,6 +81,17 @@ class Quote(BaseModel):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
+class AdminAuth(BaseModel):
+    passcode: str
+
+
+# ---------- Admin guard ----------
+async def require_admin(x_admin_passcode: str = Header(default="", alias="X-Admin-Passcode")) -> None:
+    expected = os.environ.get("ADMIN_PASSCODE", "").strip()
+    if not expected or x_admin_passcode.strip() != expected:
+        raise HTTPException(status_code=401, detail="Invalid admin passcode")
+
+
 # ---------- Health ----------
 @api_router.get("/")
 async def root():
@@ -86,9 +104,18 @@ async def health():
 
 
 # ---------- Bookings ----------
+async def _notify_new_booking(booking_dict: dict) -> None:
+    subject, html = format_booking_email(booking_dict)
+    sms_body = format_booking_sms(booking_dict)
+    # Run both concurrently; neither raises.
+    await asyncio.gather(
+        send_email_notification(subject, html),
+        send_sms_notification(sms_body),
+    )
+
+
 @api_router.post("/bookings", response_model=Booking, status_code=201)
-async def create_booking(payload: BookingCreate):
-    # Basic date validation
+async def create_booking(payload: BookingCreate, background_tasks: BackgroundTasks):
     try:
         parsed = date.fromisoformat(payload.service_date)
     except ValueError:
@@ -100,6 +127,10 @@ async def create_booking(payload: BookingCreate):
     doc = booking.model_dump()
     doc['created_at'] = doc['created_at'].isoformat()
     await db.bookings.insert_one(doc)
+
+    # Fire-and-forget notifications (email + SMS). Both are graceful.
+    background_tasks.add_task(_notify_new_booking, doc)
+
     return booking
 
 
@@ -135,6 +166,37 @@ async def list_quotes():
             except ValueError:
                 d['created_at'] = datetime.now(timezone.utc)
     return docs
+
+
+# ---------- Admin ----------
+@api_router.post("/admin/auth")
+async def admin_auth(payload: AdminAuth):
+    expected = os.environ.get("ADMIN_PASSCODE", "").strip()
+    if not expected or payload.passcode.strip() != expected:
+        raise HTTPException(status_code=401, detail="Invalid passcode")
+    return {"ok": True}
+
+
+@api_router.get("/admin/bookings", response_model=List[Booking])
+async def admin_list_bookings(_: None = Depends(require_admin)):
+    return await list_bookings()
+
+
+@api_router.get("/admin/quotes", response_model=List[Quote])
+async def admin_list_quotes(_: None = Depends(require_admin)):
+    return await list_quotes()
+
+
+@api_router.get("/admin/stats")
+async def admin_stats(_: None = Depends(require_admin)):
+    bookings_count = await db.bookings.count_documents({})
+    quotes_count = await db.quotes.count_documents({})
+    pending_count = await db.bookings.count_documents({"status": "pending"})
+    return {
+        "bookings": bookings_count,
+        "quotes": quotes_count,
+        "pending_bookings": pending_count,
+    }
 
 
 app.include_router(api_router)
