@@ -33,6 +33,19 @@ Modern website for **Pristine Window Cleaning LLC**
 ## What's Been Implemented (2025-12-XX — MVP)
 ### Backend (`/app/backend/server.py`)
 - `GET /api/` · `GET /api/health`
+- `POST /api/bookings` — creates booking (validates future date, email format); fires email + SMS notifications via BackgroundTasks (both graceful no-op if keys missing)
+- `GET /api/bookings` — list, newest first
+- `POST /api/quotes` · `GET /api/quotes`
+- **Admin** (passcode via `X-Admin-Passcode` header, default `pristine2025`):
+  - `POST /api/admin/auth` — verify passcode
+  - `GET /api/admin/bookings` · `GET /api/admin/quotes` · `GET /api/admin/stats`
+- MongoDB collections: `bookings`, `quotes`
+
+### Notifications (`/app/backend/notifications.py`)
+- `send_email_notification` (Resend) — env: `RESEND_API_KEY`, `SENDER_EMAIL`, `OWNER_EMAIL`
+- `send_sms_notification` (Twilio) — env: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `OWNER_PHONE`
+- Both graceful: missing env → warning + return; never raise.
+- `GET /api/` · `GET /api/health`
 - `POST /api/bookings` — creates booking (validates future date, email format)
 - `GET /api/bookings` — list, newest first
 - `POST /api/quotes` — creates quote request
