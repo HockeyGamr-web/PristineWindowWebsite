@@ -1,0 +1,128 @@
+{
+  "theme": "light",
+  "archetype": "1 (Organic & Earthy / Calm & Trust) - Adapted for 'Pristine Aqua & Glass'",
+  "brand_name": "Pristine Window Cleaning LLC",
+  "contact": {
+    "phone": "(505) 412-2300",
+    "location": "White Rock, NM",
+    "rating": "4.2★ on Google",
+    "hours": "Opens 7 AM"
+  },
+  "colors": {
+    "background": "#FFFFFF",
+    "foreground": "#0F172A",
+    "primary": "#0EA5E9",
+    "primary_foreground": "#FFFFFF",
+    "secondary": "#F0F9FF",
+    "secondary_foreground": "#0369A1",
+    "accent": "#38BDF8",
+    "accent_foreground": "#0C4A6E",
+    "muted": "#F8FAFC",
+    "muted_foreground": "#64748B",
+    "border": "#E2E8F0",
+    "glass_overlay": "rgba(255, 255, 255, 0.7)"
+  },
+  "typography": {
+    "font_family_headings": "Outfit, sans-serif",
+    "font_family_body": "Manrope, sans-serif",
+    "h1": "text-5xl md:text-6xl lg:text-7xl font-black tracking-tighter text-slate-900 leading-tight",
+    "h2": "text-3xl md:text-4xl lg:text-5xl font-bold tracking-tight text-slate-800",
+    "h3": "text-xl md:text-2xl font-semibold tracking-tight text-slate-800",
+    "body": "text-base md:text-lg leading-relaxed text-slate-600",
+    "small_accent": "text-sm uppercase tracking-[0.2em] font-semibold text-sky-600"
+  },
+  "layout_and_spacing": {
+    "philosophy": "Generous Spacing (p-12, py-24) to create a bright, airy, and 'spotless' feel. Use negative space aggressively to emulate clean glass.",
+    "container": "max-w-7xl mx-auto px-6 md:px-12",
+    "grid_system": "Bento Grid (Mode A) for the Gallery and Services (grid-cols-1 md:grid-cols-8 lg:grid-cols-12, wide gap-8).",
+    "border_radius": "rounded-3xl"
+  },
+  "components": {
+    "header": "Crystal Glassmorphism: sticky top-0 z-50 bg-white/70 backdrop-blur-xl border-b border-white/40 shadow-sm",
+    "buttons": "rounded-full font-semibold transition-all hover:-translate-y-1 hover:shadow-lg active:translate-y-0",
+    "primary_button": "bg-sky-500 text-white hover:bg-sky-600 px-8 py-4",
+    "secondary_button": "bg-sky-50 text-sky-700 hover:bg-sky-100 px-8 py-4",
+    "cards": "bg-white border border-slate-100 shadow-sm rounded-3xl p-8 hover:shadow-md transition-shadow",
+    "booking_form": "Shadcn Form + Calendar. Placed inside a Neumorphic or Glassmorphism card to feel premium and frictionless."
+  },
+  "images_and_media": {
+    "hero_background": {
+      "url": "https://images.unsplash.com/photo-1771371097061-3befd4b71b59?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTJ8MHwxfHNlYXJjaHwzfHxtb2Rlcm4lMjBicmlnaHQlMjBsaXZpbmclMjByb29tJTIwbGFyZ2UlMjB3aW5kb3dzfGVufDB8fHx8MTc3NjY2NjQ0Mnww&ixlib=rb-4.1.0&q=85",
+      "description": "Spacious modern living room with large windows",
+      "placement": "Hero section background. CRITICAL: Use a gradient overlay (bg-gradient-to-r from-white/90 via-white/70 to-white/30) to ensure text readability."
+    },
+    "service_1": {
+      "url": "https://images.pexels.com/photos/634007/pexels-photo-634007.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Professional cleaning large glass pane indoors",
+      "placement": "Services overview - Interior window cleaning."
+    },
+    "service_2": {
+      "url": "https://images.unsplash.com/photo-1759355787121-eaef014a501d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzF8MHwxfHNlYXJjaHwxfHxjbGVhbiUyMG1vZGVybiUyMGhvdXNlJTIwZXh0ZXJpb3IlMjBicmlnaHQlMjBzdW5saWdodHxlbnwwfHx8fDE3NzY2NjY0MzJ8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Modern house exterior bright sunlight",
+      "placement": "Services overview - Exterior window cleaning / Residential highlight."
+    },
+    "gallery": [
+      {
+        "url": "https://images.pexels.com/photos/31435403/pexels-photo-31435403.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Close-up of hand cleaning window with squeegee outdoors"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1775654063422-54e0a71578ad?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjd8MHwxfHNlYXJjaHwzfHxwcm9mZXNzaW9uYWwlMjB3aW5kb3clMjBjbGVhbmluZyUyMHNxdWVlZ2VlfGVufDB8fHx8MTc3NjY2NjQzMnww&ixlib=rb-4.1.0&q=85",
+        "description": "Professional cleaning tall windows"
+      }
+    ],
+    "testimonial_accent": {
+      "url": "https://images.pexels.com/photos/9821386/pexels-photo-9821386.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Yellow stars for rating",
+      "placement": "Visual flair near the Google Rating showcase."
+    }
+  },
+  "pages_and_sections": [
+    {
+      "name": "Navigation",
+      "description": "Sticky Glassmorphic Header. Brand Logo left, Nav links center, '(505) 412-2300' text right + 'Book Now' Button."
+    },
+    {
+      "name": "Hero Section",
+      "description": "Massive headline ('Crystal Clear Views for Your Home'), subheadline, and primary CTA ('Request a Quote'). Background uses the bright living room image with a white-to-transparent gradient mask. Include a small badge: '4.2★ Google Rating'.",
+      "data_testids": ["hero-cta-button", "hero-phone-link"]
+    },
+    {
+      "name": "Trust & Service Area Bar",
+      "description": "A clean, horizontal flex bar displaying 'Serves White Rock, NM & nearby areas', 'Opens 7 AM', and 'Residential Specialists'."
+    },
+    {
+      "name": "Services Overview",
+      "description": "Bento layout detailing residential window cleaning. Highlight 'Streak-free guarantee', 'Interior & Exterior', and 'Screen/Track cleaning'.",
+      "data_testids": ["services-section", "service-card"]
+    },
+    {
+      "name": "Booking & Quote Form",
+      "description": "A high-end functional section. Left side: Benefits/Promises. Right side: Shadcn Form with inputs for Name, Contact, Address, and a Shadcn Calendar to select a preferred date. Submit button must be prominent.",
+      "data_testids": ["quote-form-name", "quote-form-date", "quote-form-submit"]
+    },
+    {
+      "name": "Photo Gallery & Reviews",
+      "description": "Interleaved grid of high-quality work photos and 5 placeholder testimonials mentioning the 4.2★ rating.",
+      "data_testids": ["testimonial-card", "gallery-image"]
+    },
+    {
+      "name": "Footer",
+      "description": "Deep Blue (#0C4A6E) footer for high contrast. Large 'Let's Make Your Windows Pristine' text, contact details, service area map link, and copyright.",
+      "data_testids": ["footer-contact", "footer-booking-link"]
+    }
+  ],
+  "accessibility_and_motion": {
+    "motion": "Smooth entrance animations (fade up, stagger) using framer-motion. Hover states on all interactive elements. Buttons lift slightly.",
+    "accessibility": "Contrast ratios must pass AA standards. Forms must have aria-labels. Use hover:bg-sky-600 focus:ring-2 focus:ring-sky-300 for active elements.",
+    "testing_attributes": "All interactive elements MUST include data-testid. Buttons, form fields, and navigation links."
+  },
+  "instructions_to_main_agent": [
+    "Load fonts from Google Fonts: 'Outfit' (weights 400,600,800,900) and 'Manrope' (weights 400,500,600).",
+    "Update tailwind.config.js with the custom color palette provided.",
+    "Build the UI focusing on extreme cleanliness — generous padding, subtle borders, and soft shadows. Do not use generic, heavy Bootstrap-style layouts.",
+    "For the booking flow, heavily customize Shadcn Calendar and Form components to match the airy, premium brand.",
+    "Do NOT use placeholder image URLs. Only use the provided Unsplash/Pexels URLs in this JSON.",
+    "Add data-testid to every actionable element."
+  ]
+}
