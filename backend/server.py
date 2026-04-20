@@ -1,14 +1,14 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from pydantic import BaseModel, Field, ConfigDict, EmailStr
+from typing import List, Optional
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, date
 
 
 ROOT_DIR = Path(__file__).parent
@@ -19,54 +19,124 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
-app = FastAPI()
-
-# Create a router with the /api prefix
+app = FastAPI(title="Pristine Window Cleaning API")
 api_router = APIRouter(prefix="/api")
 
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
+# ---------- Models ----------
+class BookingCreate(BaseModel):
+    name: str = Field(..., min_length=2, max_length=120)
+    email: EmailStr
+    phone: str = Field(..., min_length=7, max_length=30)
+    address: str = Field(..., min_length=4, max_length=300)
+    service_date: str = Field(..., description="ISO date YYYY-MM-DD")
+    time_slot: str = Field(..., description="Morning | Midday | Afternoon")
+    notes: Optional[str] = Field(default="", max_length=1000)
+
+
+class Booking(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    name: str
+    email: str
+    phone: str
+    address: str
+    service_date: str
+    time_slot: str
+    notes: str = ""
+    status: str = "pending"
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
 
-# Add your routes to the router instead of directly to app
+class QuoteCreate(BaseModel):
+    name: str = Field(..., min_length=2, max_length=120)
+    email: EmailStr
+    phone: str = Field(..., min_length=7, max_length=30)
+    address: Optional[str] = Field(default="", max_length=300)
+    property_type: str = Field(default="Single Family Home")
+    window_count: Optional[str] = Field(default="")
+    message: Optional[str] = Field(default="", max_length=1000)
+
+
+class Quote(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    email: str
+    phone: str
+    address: str = ""
+    property_type: str
+    window_count: str = ""
+    message: str = ""
+    status: str = "new"
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+# ---------- Health ----------
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Pristine Window Cleaning API"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+@api_router.get("/health")
+async def health():
+    return {"status": "ok", "time": datetime.now(timezone.utc).isoformat()}
 
-# Include the router in the main app
+
+# ---------- Bookings ----------
+@api_router.post("/bookings", response_model=Booking, status_code=201)
+async def create_booking(payload: BookingCreate):
+    # Basic date validation
+    try:
+        parsed = date.fromisoformat(payload.service_date)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="service_date must be YYYY-MM-DD")
+    if parsed < date.today():
+        raise HTTPException(status_code=400, detail="service_date cannot be in the past")
+
+    booking = Booking(**payload.model_dump())
+    doc = booking.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    await db.bookings.insert_one(doc)
+    return booking
+
+
+@api_router.get("/bookings", response_model=List[Booking])
+async def list_bookings():
+    docs = await db.bookings.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    for d in docs:
+        if isinstance(d.get('created_at'), str):
+            try:
+                d['created_at'] = datetime.fromisoformat(d['created_at'])
+            except ValueError:
+                d['created_at'] = datetime.now(timezone.utc)
+    return docs
+
+
+# ---------- Quotes ----------
+@api_router.post("/quotes", response_model=Quote, status_code=201)
+async def create_quote(payload: QuoteCreate):
+    quote = Quote(**payload.model_dump())
+    doc = quote.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    await db.quotes.insert_one(doc)
+    return quote
+
+
+@api_router.get("/quotes", response_model=List[Quote])
+async def list_quotes():
+    docs = await db.quotes.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    for d in docs:
+        if isinstance(d.get('created_at'), str):
+            try:
+                d['created_at'] = datetime.fromisoformat(d['created_at'])
+            except ValueError:
+                d['created_at'] = datetime.now(timezone.utc)
+    return docs
+
+
 app.include_router(api_router)
 
 app.add_middleware(
@@ -77,12 +147,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
