@@ -6,7 +6,7 @@ const IMAGES = [
     label: "Pristine finish · White Rock, NM",
   },
   {
-    url: "/gallery/sunset-clean-02.jpeg",
+    url: "/gallery/sunset-clean-01.jpeg",
     alt: "Crystal-clear living room window at golden hour",
     span: "md:col-span-3",
     label: "After",

@@ -1,7 +1,7 @@
 import { Droplets, Sun, Layers, CheckCircle2, ArrowUpRight } from "lucide-react";
 
 const SERVICE_IMG_1 = "/gallery/in-progress-interior.jpeg";
-const SERVICE_IMG_2 = "/gallery/sunset-clean-02.jpeg";
+const SERVICE_IMG_2 = "/gallery/sunset-clean-01.jpeg";
 
 const promises = [
   "Inside & outside cleaning",

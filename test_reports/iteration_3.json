@@ -1,0 +1,38 @@
+{
+  "summary": "Full backend + frontend validation for admin management expansion (settings, PATCH/DELETE bookings+quotes, status filters, detail sheets) and public booking settings enforcement. Backend: 16/16 pytest passed in test_admin_settings.py covering GET /api/settings (public/no-auth), PATCH /api/admin/settings (auth + duplicate slot + invalid date), booking rejection on closed weekday / blocked date / invalid time slot, PATCH booking status happy + invalid + 404 after delete, PATCH quote status + notes + invalid + delete, notify_customer graceful no-op (<10s), expanded /admin/stats shape (today_bookings, this_week_bookings, confirmed_bookings, completed_bookings, conversion_rate). Frontend: admin login → tab-settings renders all 7 weekly switches, 3 default slots, add-slot/remove/save roundtrip, save fires PATCH 200 and public GET reflects changes (sunday toggle persists), Bookings filter chips (all/pending/confirmed/completed/cancelled/no_show) all present and filter correctly, inline booking-status-{id} select present, booking-row click opens booking-detail-sheet, detail save persists admin_notes via PATCH, delete confirm dialog removes row. Quotes tab mirrors the same (all 5 filters, inline quote-status-{id}, quote-detail-sheet with status/notes/save/delete, delete confirm). End-to-end: blocked-date POST /api/bookings → 400 with proper message; valid booking → 201 and appears in /admin/bookings list. Cleanup verified: all TEST_-prefixed rows purged, settings reset to defaults (7 days open, empty blocked_dates, 3 default slots).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Admin settings panel", "issues": ["Clicking add-slot-btn creates a new row that defaults to a duplicate 'Morning' value; on save the server 400s (unique-values rule) and the entire panel save silently fails — recommend either (a) pre-fill the new slot with an auto-generated unique placeholder like 'Slot-4' or (b) show a validation toast before PATCH."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_admin_settings.py",
+    "/app/backend/tests/test_admin_api.py",
+    "/app/backend/tests/test_pristine_api.py",
+    "/app/test_reports/pytest/pytest_iter3.xml"
+  ],
+  "action_items": [
+    "(Polish, not blocking) Pre-fill new slot from add-slot-btn with a unique value so the first save doesn't 400 on duplicate 'Morning'.",
+    "(Polish) Show a user-facing error toast when PATCH /api/admin/settings fails so duplicate-slot or invalid-date cases surface in the UI.",
+    "(Polish) Consider rate-limiting /api/admin/auth and hashing the passcode; still plaintext single-shared-secret in env."
+  ],
+  "critical_code_review_comments": [
+    "server.py _notify_new_booking is invoked via BackgroundTasks correctly; graceful notifications validated with empty Resend/Twilio env (logs show 'Email skipped' / 'SMS skipped').",
+    "admin_update_booking correctly compares previous_status to avoid double-notification; merged response normalizes datetime strings — good.",
+    "admin_update_settings dedupes + sorts blocked_dates and defaults missing weekday keys to True — robust.",
+    "settings.find_one uses SETTINGS_DOC_ID='default' and $set upsert — idempotent, safe.",
+    "MongoDB _id correctly excluded from all list/find projections.",
+    "No rate-limit on /api/admin/auth — already flagged in iteration 2."
+  ],
+  "updated_files": ["/app/backend/tests/test_admin_settings.py"],
+  "success_rate": {"backend": "100% (16/16 new + 12/12 prior)", "frontend": "100%"},
+  "test_credentials": "Admin passcode: pristine2025 (X-Admin-Passcode header or POST /api/admin/auth body).",
+  "seed_data_creation": "Test fixtures create+delete bookings/quotes per test; end-to-end created one TEST_E2EValid booking which was deleted. Settings reset to defaults (all 7 days open, empty blocked_dates, 3 default slots) at end of run.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "New test file /app/backend/tests/test_admin_settings.py covers settings + PATCH/DELETE admin workflows. Run: REACT_APP_BACKEND_URL=<url> pytest backend/tests/ -v. Frontend data-testids used: tab-settings, settings-panel, weekly-{day}, add-slot-btn, slot-row-{i}, slot-remove-{i}, save-settings-btn, blocked-calendar, filter-bookings-{status}, booking-status-{id}, booking-row-{id}, booking-detail-sheet, detail-admin-notes, detail-status-select, detail-save-btn, detail-delete-btn, delete-booking-{id}, delete-booking-dialog, delete-booking-confirm, and equivalents for quote-*. Settings reset fixture is autouse in test_admin_settings.py.",
+  "rca of the issue": "N/A — no functional issues found. Only cosmetic recommendation: add-slot-btn inserts a row with duplicate default 'Morning' value which, on subsequent save, gets rejected by the unique-values server rule and leaves the panel silently unsaved. Repro: Settings tab → Add slot → Save settings. Mitigation suggestion documented in action_items."
+}

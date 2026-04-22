@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import axios from "axios";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -30,10 +30,9 @@ import { cn } from "@/lib/utils";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
-const TIME_SLOTS = [
-  { value: "Morning", label: "Morning · 7:00 – 10:00 AM" },
-  { value: "Midday", label: "Midday · 10:00 AM – 1:00 PM" },
-  { value: "Afternoon", label: "Afternoon · 1:00 – 5:00 PM" },
+const WEEKDAY_KEYS = [
+  "monday", "tuesday", "wednesday", "thursday",
+  "friday", "saturday", "sunday",
 ];
 
 const benefits = [
@@ -55,25 +54,49 @@ export default function Booking() {
   });
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [settings, setSettings] = useState(null);
+
+  useEffect(() => {
+    axios
+      .get(`${API}/settings`)
+      .then((r) => setSettings(r.data))
+      .catch(() => {
+        // Fallback to defaults if settings endpoint is down
+        setSettings({
+          time_slots: [
+            { value: "Morning", label: "Morning · 7:00 – 10:00 AM" },
+            { value: "Midday", label: "Midday · 10:00 AM – 1:00 PM" },
+            { value: "Afternoon", label: "Afternoon · 1:00 – 5:00 PM" },
+          ],
+          weekly_schedule: Object.fromEntries(WEEKDAY_KEYS.map((k) => [k, true])),
+          blocked_dates: [],
+        });
+      });
+  }, []);
 
   const update = (field) => (e) =>
     setForm((f) => ({ ...f, [field]: e.target.value }));
 
+  const isDateDisabled = (d) => {
+    if (!settings) return false;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (d < today) return true;
+    // Map JS getDay() (0=Sun..6=Sat) to our weekday keys
+    const jsDay = d.getDay();
+    const weekdayKey = WEEKDAY_KEYS[(jsDay + 6) % 7]; // shift so Mon=0
+    if (settings.weekly_schedule && settings.weekly_schedule[weekdayKey] === false) return true;
+    const iso = format(d, "yyyy-MM-dd");
+    if ((settings.blocked_dates || []).includes(iso)) return true;
+    return false;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-
-    if (!date) {
-      toast.error("Please choose a preferred service date.");
-      return;
-    }
-    if (!timeSlot) {
-      toast.error("Please select a time window.");
-      return;
-    }
-    if (!form.name || !form.email || !form.phone || !form.address) {
-      toast.error("Please fill out all required fields.");
-      return;
-    }
+    if (!date) return toast.error("Please choose a preferred service date.");
+    if (!timeSlot) return toast.error("Please select a time window.");
+    if (!form.name || !form.email || !form.phone || !form.address)
+      return toast.error("Please fill out all required fields.");
 
     setSubmitting(true);
     try {
@@ -98,6 +121,8 @@ export default function Booking() {
     }
   };
 
+  const slots = settings?.time_slots || [];
+
   return (
     <section
       id="booking"
@@ -105,7 +130,6 @@ export default function Booking() {
       className="py-24 md:py-32 bg-gradient-to-b from-white to-brand-50/60"
     >
       <div className="max-w-7xl mx-auto px-6 md:px-12 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
-        {/* Left — benefits */}
         <div className="lg:col-span-5 lg:sticky lg:top-28 reveal">
           <div className="text-sm uppercase tracking-[0.2em] font-semibold text-brand-600">
             Book online
@@ -130,7 +154,6 @@ export default function Booking() {
           </ul>
         </div>
 
-        {/* Right — form */}
         <div className="lg:col-span-7 reveal">
           <div className="relative">
             <div className="absolute inset-0 -z-10 bg-gradient-to-br from-brand-100/40 to-brand-50/0 rounded-3xl blur-2xl" />
@@ -156,68 +179,24 @@ export default function Booking() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div className="space-y-2">
-                  <Label htmlFor="name" className="text-slate-700 font-semibold text-sm">
-                    Full name *
-                  </Label>
-                  <Input
-                    id="name"
-                    data-testid="quote-form-name"
-                    value={form.name}
-                    onChange={update("name")}
-                    placeholder="Jane Doe"
-                    required
-                    className="h-12 rounded-xl border-slate-200 focus-visible:ring-brand-400"
-                  />
+                  <Label htmlFor="name" className="text-slate-700 font-semibold text-sm">Full name *</Label>
+                  <Input id="name" data-testid="quote-form-name" value={form.name} onChange={update("name")} placeholder="Jane Doe" required className="h-12 rounded-xl border-slate-200 focus-visible:ring-brand-400" />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="email" className="text-slate-700 font-semibold text-sm">
-                    Email *
-                  </Label>
-                  <Input
-                    id="email"
-                    data-testid="quote-form-email"
-                    type="email"
-                    value={form.email}
-                    onChange={update("email")}
-                    placeholder="jane@example.com"
-                    required
-                    className="h-12 rounded-xl border-slate-200 focus-visible:ring-brand-400"
-                  />
+                  <Label htmlFor="email" className="text-slate-700 font-semibold text-sm">Email *</Label>
+                  <Input id="email" data-testid="quote-form-email" type="email" value={form.email} onChange={update("email")} placeholder="jane@example.com" required className="h-12 rounded-xl border-slate-200 focus-visible:ring-brand-400" />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="phone" className="text-slate-700 font-semibold text-sm">
-                    Phone *
-                  </Label>
-                  <Input
-                    id="phone"
-                    data-testid="quote-form-phone"
-                    type="tel"
-                    value={form.phone}
-                    onChange={update("phone")}
-                    placeholder="(505) 555-0123"
-                    required
-                    className="h-12 rounded-xl border-slate-200 focus-visible:ring-brand-400"
-                  />
+                  <Label htmlFor="phone" className="text-slate-700 font-semibold text-sm">Phone *</Label>
+                  <Input id="phone" data-testid="quote-form-phone" type="tel" value={form.phone} onChange={update("phone")} placeholder="(505) 555-0123" required className="h-12 rounded-xl border-slate-200 focus-visible:ring-brand-400" />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="address" className="text-slate-700 font-semibold text-sm">
-                    Service address *
-                  </Label>
-                  <Input
-                    id="address"
-                    data-testid="quote-form-address"
-                    value={form.address}
-                    onChange={update("address")}
-                    placeholder="123 Rover Blvd, White Rock, NM"
-                    required
-                    className="h-12 rounded-xl border-slate-200 focus-visible:ring-brand-400"
-                  />
+                  <Label htmlFor="address" className="text-slate-700 font-semibold text-sm">Service address *</Label>
+                  <Input id="address" data-testid="quote-form-address" value={form.address} onChange={update("address")} placeholder="123 Rover Blvd, White Rock, NM" required className="h-12 rounded-xl border-slate-200 focus-visible:ring-brand-400" />
                 </div>
 
                 <div className="space-y-2">
-                  <Label className="text-slate-700 font-semibold text-sm">
-                    Preferred date *
-                  </Label>
+                  <Label className="text-slate-700 font-semibold text-sm">Preferred date *</Label>
                   <Popover>
                     <PopoverTrigger asChild>
                       <Button
@@ -233,18 +212,12 @@ export default function Booking() {
                         {date ? format(date, "EEEE, MMM d, yyyy") : "Choose a date"}
                       </Button>
                     </PopoverTrigger>
-                    <PopoverContent
-                      className="w-auto p-0 rounded-2xl border-slate-100 shadow-xl"
-                      align="start"
-                      data-testid="quote-form-date-popover"
-                    >
+                    <PopoverContent className="w-auto p-0 rounded-2xl border-slate-100 shadow-xl" align="start">
                       <Calendar
                         mode="single"
                         selected={date}
                         onSelect={setDate}
-                        disabled={(d) =>
-                          d < new Date(new Date().setHours(0, 0, 0, 0))
-                        }
+                        disabled={isDateDisabled}
                         initialFocus
                       />
                     </PopoverContent>
@@ -252,23 +225,14 @@ export default function Booking() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label className="text-slate-700 font-semibold text-sm">
-                    Time window *
-                  </Label>
+                  <Label className="text-slate-700 font-semibold text-sm">Time window *</Label>
                   <Select value={timeSlot} onValueChange={setTimeSlot}>
-                    <SelectTrigger
-                      data-testid="quote-form-time"
-                      className="h-12 rounded-xl border-slate-200 focus:ring-brand-400"
-                    >
-                      <SelectValue placeholder="Select a time" />
+                    <SelectTrigger data-testid="quote-form-time" className="h-12 rounded-xl border-slate-200 focus:ring-brand-400">
+                      <SelectValue placeholder={slots.length ? "Select a time" : "Loading…"} />
                     </SelectTrigger>
                     <SelectContent className="rounded-2xl">
-                      {TIME_SLOTS.map((s) => (
-                        <SelectItem
-                          key={s.value}
-                          value={s.value}
-                          data-testid={`time-option-${s.value.toLowerCase()}`}
-                        >
+                      {slots.map((s) => (
+                        <SelectItem key={s.value} value={s.value} data-testid={`time-option-${s.value.toLowerCase()}`}>
                           {s.label}
                         </SelectItem>
                       ))}
@@ -277,31 +241,14 @@ export default function Booking() {
                 </div>
 
                 <div className="md:col-span-2 space-y-2">
-                  <Label htmlFor="notes" className="text-slate-700 font-semibold text-sm">
-                    Additional details
-                  </Label>
-                  <Textarea
-                    id="notes"
-                    data-testid="quote-form-notes"
-                    value={form.notes}
-                    onChange={update("notes")}
-                    placeholder="Approx. # of windows, two-story home, hard water stains, gates / pets, etc."
-                    rows={4}
-                    className="rounded-xl border-slate-200 focus-visible:ring-brand-400 resize-none"
-                  />
+                  <Label htmlFor="notes" className="text-slate-700 font-semibold text-sm">Additional details</Label>
+                  <Textarea id="notes" data-testid="quote-form-notes" value={form.notes} onChange={update("notes")} placeholder="Approx. # of windows, two-story home, hard water stains, gates / pets, etc." rows={4} className="rounded-xl border-slate-200 focus-visible:ring-brand-400 resize-none" />
                 </div>
               </div>
 
               <div className="mt-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-6 border-t border-slate-100">
-                <div className="text-sm text-slate-500">
-                  No credit card. No obligation. Just a clean home.
-                </div>
-                <Button
-                  type="submit"
-                  data-testid="quote-form-submit"
-                  disabled={submitting}
-                  className="rounded-full bg-brand-500 hover:bg-brand-600 text-white px-8 h-12 font-semibold shadow-md hover:-translate-y-0.5 hover:shadow-lg transition-all disabled:opacity-60 disabled:hover:translate-y-0"
-                >
+                <div className="text-sm text-slate-500">No credit card. No obligation. Just a clean home.</div>
+                <Button type="submit" data-testid="quote-form-submit" disabled={submitting} className="rounded-full bg-brand-500 hover:bg-brand-600 text-white px-8 h-12 font-semibold shadow-md hover:-translate-y-0.5 hover:shadow-lg transition-all disabled:opacity-60 disabled:hover:translate-y-0">
                   {submitting ? "Submitting..." : "Request my booking"}
                 </Button>
               </div>

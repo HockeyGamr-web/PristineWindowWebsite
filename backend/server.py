@@ -6,16 +6,18 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict, EmailStr
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 import uuid
 import asyncio
-from datetime import datetime, timezone, date
+from datetime import datetime, timezone, date, timedelta
 
 from notifications import (
     send_email_notification,
     send_sms_notification,
     format_booking_email,
     format_booking_sms,
+    send_customer_confirmation,
+    send_customer_cancellation,
 )
 
 
@@ -30,6 +32,20 @@ app = FastAPI(title="Pristine Window Cleaning API")
 api_router = APIRouter(prefix="/api")
 
 
+# ---------- Constants ----------
+BOOKING_STATUSES = {"pending", "confirmed", "completed", "cancelled", "no_show"}
+QUOTE_STATUSES = {"new", "contacted", "converted", "declined"}
+DEFAULT_TIME_SLOTS = [
+    {"value": "Morning", "label": "Morning · 7:00 – 10:00 AM"},
+    {"value": "Midday", "label": "Midday · 10:00 AM – 1:00 PM"},
+    {"value": "Afternoon", "label": "Afternoon · 1:00 – 5:00 PM"},
+]
+DEFAULT_WEEKLY = {
+    "monday": True, "tuesday": True, "wednesday": True, "thursday": True,
+    "friday": True, "saturday": True, "sunday": True,
+}
+
+
 # ---------- Models ----------
 class BookingCreate(BaseModel):
     name: str = Field(..., min_length=2, max_length=120)
@@ -37,13 +53,12 @@ class BookingCreate(BaseModel):
     phone: str = Field(..., min_length=7, max_length=30)
     address: str = Field(..., min_length=4, max_length=300)
     service_date: str = Field(..., description="ISO date YYYY-MM-DD")
-    time_slot: str = Field(..., description="Morning | Midday | Afternoon")
+    time_slot: str
     notes: Optional[str] = Field(default="", max_length=1000)
 
 
 class Booking(BaseModel):
     model_config = ConfigDict(extra="ignore")
-
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     name: str
     email: str
@@ -53,7 +68,16 @@ class Booking(BaseModel):
     time_slot: str
     notes: str = ""
     status: str = "pending"
+    admin_notes: str = ""
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: Optional[datetime] = None
+
+
+class BookingUpdate(BaseModel):
+    status: Optional[str] = None
+    admin_notes: Optional[str] = None
+    notify_customer: bool = False
+    cancellation_reason: Optional[str] = None
 
 
 class QuoteCreate(BaseModel):
@@ -68,7 +92,6 @@ class QuoteCreate(BaseModel):
 
 class Quote(BaseModel):
     model_config = ConfigDict(extra="ignore")
-
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     name: str
     email: str
@@ -78,7 +101,32 @@ class Quote(BaseModel):
     window_count: str = ""
     message: str = ""
     status: str = "new"
+    admin_notes: str = ""
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: Optional[datetime] = None
+
+
+class QuoteUpdate(BaseModel):
+    status: Optional[str] = None
+    admin_notes: Optional[str] = None
+
+
+class TimeSlot(BaseModel):
+    value: str = Field(..., min_length=1, max_length=40)
+    label: str = Field(..., min_length=1, max_length=120)
+
+
+class Settings(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    time_slots: List[TimeSlot] = Field(default_factory=lambda: [TimeSlot(**s) for s in DEFAULT_TIME_SLOTS])
+    weekly_schedule: Dict[str, bool] = Field(default_factory=lambda: dict(DEFAULT_WEEKLY))
+    blocked_dates: List[str] = Field(default_factory=list)  # YYYY-MM-DD
+
+
+class SettingsUpdate(BaseModel):
+    time_slots: Optional[List[TimeSlot]] = None
+    weekly_schedule: Optional[Dict[str, bool]] = None
+    blocked_dates: Optional[List[str]] = None
 
 
 class AdminAuth(BaseModel):
@@ -92,6 +140,26 @@ async def require_admin(x_admin_passcode: str = Header(default="", alias="X-Admi
         raise HTTPException(status_code=401, detail="Invalid admin passcode")
 
 
+# ---------- Settings helpers ----------
+SETTINGS_DOC_ID = "default"
+WEEKDAY_NAMES = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+
+
+async def _get_settings() -> Settings:
+    doc = await db.settings.find_one({"_id": SETTINGS_DOC_ID}, {"_id": 0})
+    if not doc:
+        return Settings()
+    return Settings(**doc)
+
+
+async def _save_settings(s: Settings) -> None:
+    await db.settings.update_one(
+        {"_id": SETTINGS_DOC_ID},
+        {"$set": s.model_dump()},
+        upsert=True,
+    )
+
+
 # ---------- Health ----------
 @api_router.get("/")
 async def root():
@@ -103,11 +171,16 @@ async def health():
     return {"status": "ok", "time": datetime.now(timezone.utc).isoformat()}
 
 
+# ---------- Public settings ----------
+@api_router.get("/settings", response_model=Settings)
+async def public_settings():
+    return await _get_settings()
+
+
 # ---------- Bookings ----------
 async def _notify_new_booking(booking_dict: dict) -> None:
     subject, html = format_booking_email(booking_dict)
     sms_body = format_booking_sms(booking_dict)
-    # Run both concurrently; neither raises.
     await asyncio.gather(
         send_email_notification(subject, html),
         send_sms_notification(sms_body),
@@ -116,6 +189,7 @@ async def _notify_new_booking(booking_dict: dict) -> None:
 
 @api_router.post("/bookings", response_model=Booking, status_code=201)
 async def create_booking(payload: BookingCreate, background_tasks: BackgroundTasks):
+    # Validate date
     try:
         parsed = date.fromisoformat(payload.service_date)
     except ValueError:
@@ -123,14 +197,29 @@ async def create_booking(payload: BookingCreate, background_tasks: BackgroundTas
     if parsed < date.today():
         raise HTTPException(status_code=400, detail="service_date cannot be in the past")
 
+    settings = await _get_settings()
+
+    # Weekly schedule check
+    weekday = WEEKDAY_NAMES[parsed.weekday()]
+    if not settings.weekly_schedule.get(weekday, True):
+        raise HTTPException(status_code=400, detail="We're closed on that day. Please pick another date.")
+
+    # Blocked dates check
+    if payload.service_date in settings.blocked_dates:
+        raise HTTPException(status_code=400, detail="That date is unavailable. Please pick another.")
+
+    # Time slot must be one we offer
+    valid_slots = {s.value for s in settings.time_slots}
+    if payload.time_slot not in valid_slots:
+        raise HTTPException(status_code=400, detail="Invalid time slot.")
+
     booking = Booking(**payload.model_dump())
     doc = booking.model_dump()
     doc['created_at'] = doc['created_at'].isoformat()
+    doc['updated_at'] = None
     await db.bookings.insert_one(doc)
 
-    # Fire-and-forget notifications (email + SMS). Both are graceful.
     background_tasks.add_task(_notify_new_booking, doc)
-
     return booking
 
 
@@ -138,11 +227,12 @@ async def create_booking(payload: BookingCreate, background_tasks: BackgroundTas
 async def list_bookings():
     docs = await db.bookings.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
     for d in docs:
-        if isinstance(d.get('created_at'), str):
-            try:
-                d['created_at'] = datetime.fromisoformat(d['created_at'])
-            except ValueError:
-                d['created_at'] = datetime.now(timezone.utc)
+        for k in ("created_at", "updated_at"):
+            if isinstance(d.get(k), str):
+                try:
+                    d[k] = datetime.fromisoformat(d[k])
+                except ValueError:
+                    d[k] = None
     return docs
 
 
@@ -152,6 +242,7 @@ async def create_quote(payload: QuoteCreate):
     quote = Quote(**payload.model_dump())
     doc = quote.model_dump()
     doc['created_at'] = doc['created_at'].isoformat()
+    doc['updated_at'] = None
     await db.quotes.insert_one(doc)
     return quote
 
@@ -160,11 +251,12 @@ async def create_quote(payload: QuoteCreate):
 async def list_quotes():
     docs = await db.quotes.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
     for d in docs:
-        if isinstance(d.get('created_at'), str):
-            try:
-                d['created_at'] = datetime.fromisoformat(d['created_at'])
-            except ValueError:
-                d['created_at'] = datetime.now(timezone.utc)
+        for k in ("created_at", "updated_at"):
+            if isinstance(d.get(k), str):
+                try:
+                    d[k] = datetime.fromisoformat(d[k])
+                except ValueError:
+                    d[k] = None
     return docs
 
 
@@ -182,21 +274,169 @@ async def admin_list_bookings(_: None = Depends(require_admin)):
     return await list_bookings()
 
 
+@api_router.patch("/admin/bookings/{booking_id}", response_model=Booking)
+async def admin_update_booking(
+    booking_id: str,
+    payload: BookingUpdate,
+    background_tasks: BackgroundTasks,
+    _: None = Depends(require_admin),
+):
+    existing = await db.bookings.find_one({"id": booking_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Booking not found")
+
+    updates: Dict[str, Any] = {}
+    previous_status = existing.get("status", "pending")
+
+    if payload.status is not None:
+        if payload.status not in BOOKING_STATUSES:
+            raise HTTPException(status_code=400, detail=f"Invalid status. Must be one of {sorted(BOOKING_STATUSES)}")
+        updates["status"] = payload.status
+    if payload.admin_notes is not None:
+        updates["admin_notes"] = payload.admin_notes
+
+    if not updates:
+        raise HTTPException(status_code=400, detail="No fields to update")
+
+    updates["updated_at"] = datetime.now(timezone.utc).isoformat()
+    await db.bookings.update_one({"id": booking_id}, {"$set": updates})
+    merged = {**existing, **updates}
+
+    # Fire customer notification on status transitions
+    if payload.notify_customer and payload.status and payload.status != previous_status:
+        if payload.status == "confirmed":
+            background_tasks.add_task(send_customer_confirmation, merged)
+        elif payload.status == "cancelled":
+            background_tasks.add_task(
+                send_customer_cancellation, merged, payload.cancellation_reason or ""
+            )
+
+    # Normalize datetimes for response
+    for k in ("created_at", "updated_at"):
+        v = merged.get(k)
+        if isinstance(v, str):
+            try:
+                merged[k] = datetime.fromisoformat(v)
+            except ValueError:
+                merged[k] = None
+    return merged
+
+
+@api_router.delete("/admin/bookings/{booking_id}", status_code=204)
+async def admin_delete_booking(booking_id: str, _: None = Depends(require_admin)):
+    result = await db.bookings.delete_one({"id": booking_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    return None
+
+
 @api_router.get("/admin/quotes", response_model=List[Quote])
 async def admin_list_quotes(_: None = Depends(require_admin)):
     return await list_quotes()
 
 
+@api_router.patch("/admin/quotes/{quote_id}", response_model=Quote)
+async def admin_update_quote(
+    quote_id: str,
+    payload: QuoteUpdate,
+    _: None = Depends(require_admin),
+):
+    existing = await db.quotes.find_one({"id": quote_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Quote not found")
+
+    updates: Dict[str, Any] = {}
+    if payload.status is not None:
+        if payload.status not in QUOTE_STATUSES:
+            raise HTTPException(status_code=400, detail=f"Invalid status. Must be one of {sorted(QUOTE_STATUSES)}")
+        updates["status"] = payload.status
+    if payload.admin_notes is not None:
+        updates["admin_notes"] = payload.admin_notes
+
+    if not updates:
+        raise HTTPException(status_code=400, detail="No fields to update")
+
+    updates["updated_at"] = datetime.now(timezone.utc).isoformat()
+    await db.quotes.update_one({"id": quote_id}, {"$set": updates})
+    merged = {**existing, **updates}
+    for k in ("created_at", "updated_at"):
+        v = merged.get(k)
+        if isinstance(v, str):
+            try:
+                merged[k] = datetime.fromisoformat(v)
+            except ValueError:
+                merged[k] = None
+    return merged
+
+
+@api_router.delete("/admin/quotes/{quote_id}", status_code=204)
+async def admin_delete_quote(quote_id: str, _: None = Depends(require_admin)):
+    result = await db.quotes.delete_one({"id": quote_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Quote not found")
+    return None
+
+
 @api_router.get("/admin/stats")
 async def admin_stats(_: None = Depends(require_admin)):
+    today = date.today().isoformat()
+    week_start = (date.today() - timedelta(days=date.today().weekday())).isoformat()
+
     bookings_count = await db.bookings.count_documents({})
     quotes_count = await db.quotes.count_documents({})
     pending_count = await db.bookings.count_documents({"status": "pending"})
+    confirmed_count = await db.bookings.count_documents({"status": "confirmed"})
+    completed_count = await db.bookings.count_documents({"status": "completed"})
+    today_count = await db.bookings.count_documents({"service_date": today})
+    this_week_count = await db.bookings.count_documents({"service_date": {"$gte": week_start}})
+    converted_quotes = await db.quotes.count_documents({"status": "converted"})
+    conversion_rate = round((converted_quotes / quotes_count) * 100, 1) if quotes_count else 0.0
+
     return {
         "bookings": bookings_count,
         "quotes": quotes_count,
         "pending_bookings": pending_count,
+        "confirmed_bookings": confirmed_count,
+        "completed_bookings": completed_count,
+        "today_bookings": today_count,
+        "this_week_bookings": this_week_count,
+        "converted_quotes": converted_quotes,
+        "conversion_rate": conversion_rate,
     }
+
+
+@api_router.get("/admin/settings", response_model=Settings)
+async def admin_get_settings(_: None = Depends(require_admin)):
+    return await _get_settings()
+
+
+@api_router.patch("/admin/settings", response_model=Settings)
+async def admin_update_settings(payload: SettingsUpdate, _: None = Depends(require_admin)):
+    current = await _get_settings()
+    if payload.time_slots is not None:
+        if not payload.time_slots:
+            raise HTTPException(status_code=400, detail="At least one time slot is required.")
+        # Ensure unique values
+        values = [s.value for s in payload.time_slots]
+        if len(set(values)) != len(values):
+            raise HTTPException(status_code=400, detail="Time slot values must be unique.")
+        current.time_slots = payload.time_slots
+    if payload.weekly_schedule is not None:
+        current.weekly_schedule = {k: bool(v) for k, v in payload.weekly_schedule.items() if k in WEEKDAY_NAMES}
+        # Make sure all 7 keys exist; missing keys default to True
+        for d in WEEKDAY_NAMES:
+            current.weekly_schedule.setdefault(d, True)
+    if payload.blocked_dates is not None:
+        clean_dates = []
+        for s in payload.blocked_dates:
+            try:
+                date.fromisoformat(s)
+                clean_dates.append(s)
+            except ValueError:
+                raise HTTPException(status_code=400, detail=f"Invalid blocked date: {s}")
+        current.blocked_dates = sorted(set(clean_dates))
+    await _save_settings(current)
+    return current
 
 
 app.include_router(api_router)
