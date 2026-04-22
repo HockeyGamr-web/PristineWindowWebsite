@@ -44,7 +44,17 @@ export default function SettingsPanel({ api }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const addSlot = () => setSlots([...slots, { value: "", label: "" }]);
+  const addSlot = () => {
+    // Generate a unique placeholder value so the user can save without hitting the unique-values rule
+    let i = slots.length + 1;
+    const existing = new Set(slots.map((s) => s.value.trim().toLowerCase()));
+    let val = `slot-${i}`;
+    while (existing.has(val.toLowerCase())) {
+      i += 1;
+      val = `slot-${i}`;
+    }
+    setSlots([...slots, { value: val, label: "New time window" }]);
+  };
   const updateSlot = (i, field, v) => {
     const next = [...slots];
     next[i] = { ...next[i], [field]: v };
@@ -80,7 +90,8 @@ export default function SettingsPanel({ api }) {
       toast.success("Settings saved.");
       load();
     } catch (e) {
-      toast.error("Failed to save settings.");
+      const msg = e?.response?.data?.detail || "Failed to save settings.";
+      toast.error(typeof msg === "string" ? msg : "Failed to save settings.");
     } finally {
       setSaving(false);
     }
