@@ -1,10 +1,32 @@
 import { Button } from "@/components/ui/button";
 import { Star, ArrowRight, Phone, ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+import axios from "axios";
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const HERO_IMG =
   "https://images.unsplash.com/photo-1771371097061-3befd4b71b59?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTJ8MHwxfHNlYXJjaHwzfHxtb2Rlcm4lMjBicmlnaHQlMjBsaXZpbmclMjByb29tJTIwbGFyZ2UlMjB3aW5kb3dzfGVufDB8fHx8MTc3NjY2NjQ0Mnww&ixlib=rb-4.1.0&q=85";
 
 export default function Hero() {
+  const [rating, setRating] = useState({ avg: "4.2", source: "on Google" });
+
+  useEffect(() => {
+    axios
+      .get(`${API}/reviews`)
+      .then((r) => {
+        const list = r.data || [];
+        if (list.length > 0) {
+          const avg = (list.reduce((s, x) => s + x.rating, 0) / list.length).toFixed(1);
+          setRating({ avg, source: `from ${list.length} customer review${list.length !== 1 ? "s" : ""}` });
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const avgNum = parseFloat(rating.avg) || 4.2;
+  const fullStars = Math.round(avgNum);
+
   return (
     <section
       data-testid="hero-section"
@@ -34,12 +56,15 @@ export default function Hero() {
                 <Star
                   key={i}
                   className={`h-4 w-4 ${
-                    i < 4 ? "fill-amber-400 text-amber-400" : "fill-amber-200 text-amber-200"
+                    i < fullStars ? "fill-amber-400 text-amber-400" : "fill-amber-200 text-amber-200"
                   }`}
                 />
               ))}
             </div>
-            <span className="text-sm font-semibold text-slate-800">4.2 on Google</span>
+            <span className="text-sm font-semibold text-slate-800">{rating.avg} {rating.source.startsWith("on") ? rating.source : ""}</span>
+            {!rating.source.startsWith("on") && (
+              <span className="text-sm text-slate-500">· {rating.source}</span>
+            )}
             <span className="text-sm text-slate-500">· White Rock, NM</span>
           </div>
 
