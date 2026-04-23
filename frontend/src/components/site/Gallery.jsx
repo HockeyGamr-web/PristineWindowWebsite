@@ -22,27 +22,29 @@ const SPANS = [
 ];
 
 export default function Gallery() {
-  const [images, setImages] = useState(null);
+  // Start with fallback so the section always renders (fixes reveal-observer missing the elements)
+  const [items, setItems] = useState(
+    FALLBACK.map((f) => ({ url: f.url, alt: f.label, label: f.label, span: f.span }))
+  );
 
   useEffect(() => {
     axios
       .get(`${API}/gallery`)
-      .then((r) => setImages(r.data || []))
-      .catch(() => setImages([]));
+      .then((r) => {
+        const list = r.data || [];
+        if (list.length > 0) {
+          setItems(
+            list.map((img, i) => ({
+              url: img.data_url,
+              alt: img.caption || `Pristine Window Cleaning photo ${i + 1}`,
+              label: img.label || img.caption || "",
+              span: SPANS[i % SPANS.length],
+            }))
+          );
+        }
+      })
+      .catch(() => {});
   }, []);
-
-  // While loading, render nothing extra — fallback rendered after load attempt
-  if (images === null) return null;
-
-  const items =
-    images.length > 0
-      ? images.map((img, i) => ({
-          url: img.data_url,
-          alt: img.caption || `Pristine Window Cleaning photo ${i + 1}`,
-          label: img.label || img.caption || "",
-          span: SPANS[i % SPANS.length],
-        }))
-      : FALLBACK.map((f) => ({ url: f.url, alt: f.label, label: f.label, span: f.span }));
 
   return (
     <section id="gallery" data-testid="gallery-section" className="py-24 md:py-32 bg-brand-50/50">

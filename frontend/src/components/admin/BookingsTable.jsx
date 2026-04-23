@@ -114,6 +114,28 @@ export default function BookingsTable({ bookings, api, onChange }) {
     }
   };
 
+  const [completingAndAsking, setCompletingAndAsking] = useState(false);
+  const completeAndAskForReview = async () => {
+    if (!selected) return;
+    setCompletingAndAsking(true);
+    try {
+      await api.updateBooking(selected.id, {
+        status: "completed",
+        admin_notes: draft.admin_notes,
+        notify_customer: false,
+      });
+      await api.requestReview(selected.id);
+      toast.success("Marked completed and review request sent.");
+      onChange();
+      setSelected(null);
+    } catch (err) {
+      const msg = err?.response?.data?.detail || "Could not complete that action.";
+      toast.error(typeof msg === "string" ? msg : "Could not complete that action.");
+    } finally {
+      setCompletingAndAsking(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -351,6 +373,33 @@ export default function BookingsTable({ bookings, api, onChange }) {
                           : selected.review_requested_at
                           ? "Re-send request"
                           : "Ask for review"}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Combo: Mark completed & ask for review — only when NOT yet completed */}
+                {selected.status !== "completed" && (
+                  <div
+                    data-testid="detail-complete-and-ask-block"
+                    className="flex items-start gap-3 p-4 rounded-xl bg-emerald-50/60 border border-emerald-100"
+                  >
+                    <CheckCircle2 className="h-5 w-5 text-emerald-600 mt-0.5 flex-shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <div className="font-semibold text-slate-900">Job finished today?</div>
+                      <div className="text-xs text-slate-600 mt-1">
+                        Marks this booking <strong>completed</strong> and fires a review request to {selected.name} in one shot.
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={completeAndAskForReview}
+                        disabled={completingAndAsking}
+                        data-testid="detail-complete-and-ask-btn"
+                        className="mt-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white"
+                      >
+                        <Star className="h-3.5 w-3.5 mr-1.5" />
+                        {completingAndAsking ? "Working…" : "Mark completed & ask for review"}
                       </Button>
                     </div>
                   </div>

@@ -13,27 +13,29 @@ const FALLBACK = [
 ];
 
 export default function Testimonials() {
-  const [reviews, setReviews] = useState(null);
+  // Start with fallback so the section renders immediately (otherwise reveal-observer misses it)
+  const [items, setItems] = useState(FALLBACK);
+  const [isCustom, setIsCustom] = useState(false);
 
   useEffect(() => {
     axios
       .get(`${API}/reviews`)
-      .then((r) => setReviews(r.data || []))
-      .catch(() => setReviews([]));
+      .then((r) => {
+        const list = r.data || [];
+        if (list.length > 0) {
+          setItems(list);
+          setIsCustom(true);
+        }
+      })
+      .catch(() => {});
   }, []);
 
-  if (reviews === null) return null;
-  const items = reviews.length > 0 ? reviews : FALLBACK;
-
-  // Compute an overall rating from published reviews if we have them, else show the 4.2 Google rating
-  const avg =
-    reviews.length > 0
-      ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)
-      : "4.2";
-  const countText =
-    reviews.length > 0
-      ? `Based on ${reviews.length} customer review${reviews.length !== 1 ? "s" : ""}`
-      : "Based on 5 verified Google reviews";
+  const avg = isCustom
+    ? (items.reduce((s, r) => s + r.rating, 0) / items.length).toFixed(1)
+    : "4.2";
+  const countText = isCustom
+    ? `Based on ${items.length} customer review${items.length !== 1 ? "s" : ""}`
+    : "Based on 5 verified Google reviews";
 
   return (
     <section id="reviews" data-testid="testimonials-section" className="py-24 md:py-32">

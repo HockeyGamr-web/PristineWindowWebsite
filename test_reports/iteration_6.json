@@ -1,0 +1,22 @@
+{
+  "summary": "Iteration 6 — Verified the IntersectionObserver bug fix on the public homepage AND the new 'Mark completed & ask for review' combo button. Backend: 6/6 pytest pass (test_iter6_combo_review.py) covering public /api/gallery & /api/reviews, admin gallery/reviews CRUD round-trip, and the combo flow with/without google_review_url. Frontend Playwright E2E: gallery + reviews sections render visibly on '/', H2 opacity:1, ≥5 gallery images, dynamic avg (5.0) overriding 4.2 fallback (because an admin review exists). Admin combo button: pending booking shows detail-complete-and-ask-block (review block hidden); clicking with no URL set marks status=completed but review_request returns 400 and toast 'Set your Google review link in Settings → Review requests first.' shows; clicking with URL set returns 200, stamps review_requested_at, toast 'Marked completed and review request sent.', sheet closes; reopen shows detail-review-request-block with 'Sent' badge (combo block hidden). Regression: detail-request-review-btn re-send still works. Cleanup: test bookings deleted, google_review_url reset to ''.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_iter6_combo_review.py",
+    "/app/test_reports/pytest/pytest_iter6.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "completeAndAskForReview() in BookingsTable.jsx awaits PATCH then POST without a try-around-each: if PATCH succeeds and POST throws (e.g., URL not set), the catch shows the POST's error toast — but the booking is already 'completed'. Behavior matches the requested spec (graceful), but the toast wording could be friendlier (e.g., 'Marked completed, but couldn't send review request: <reason>') so admins know step 1 succeeded.",
+    "Gallery/Testimonials components now seed state with FALLBACK — correct fix. Consider adding a tiny console.warn when API errors so issues are surfaced during admin diagnosis (currently axios .catch is silent)."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter6_combo_review.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "Admin passcode: pristine2025",
+  "seed_data_creation": "Created TEST_UI_Combo_<hex> booking and TEST_iter6 gallery/review records during pytest — all deleted after run. google_review_url reset to ''.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "test_iter6_combo_review.py loads REACT_APP_BACKEND_URL via dotenv from /app/frontend/.env. The site has 1 admin-published review (John Coffee) so /api/reviews returns 1 item — Testimonials correctly switches off fallback in that case (avg=5.0 instead of 4.2). To exercise the 5-card fallback path, delete that review first.",
+  "rca of the issue": "N/A — both the bug fix (Gallery/Testimonials returning null while loading caused IntersectionObserver miss) and the new combo button are working as specified. The fix correctly seeds state with FALLBACK so .reveal elements exist at mount time and become visible immediately."
+}
