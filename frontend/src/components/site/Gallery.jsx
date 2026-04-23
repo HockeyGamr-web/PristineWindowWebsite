@@ -1,37 +1,49 @@
-const IMAGES = [
-  {
-    url: "/gallery/sunset-clean-01.jpeg",
-    alt: "Spotless picture window reflecting a New Mexico sunset",
-    span: "md:col-span-6 md:row-span-2",
-    label: "Pristine finish · White Rock, NM",
-  },
-  {
-    url: "/gallery/sunset-clean-01.jpeg",
-    alt: "Crystal-clear living room window at golden hour",
-    span: "md:col-span-3",
-    label: "After",
-  },
-  {
-    url: "/gallery/in-progress-interior.jpeg",
-    alt: "Technician hand-washing an interior window",
-    span: "md:col-span-3",
-    label: "In progress",
-  },
-  {
-    url: "/gallery/water-fed-pole.jpeg",
-    alt: "Professional Xero Pro water-fed pole cleaning an exterior window",
-    span: "md:col-span-3",
-    label: "Pure-water pole",
-  },
-  {
-    url: "/gallery/sunset-clean-01.jpeg",
-    alt: "Streak-free finish at sunset",
-    span: "md:col-span-3",
-    label: "Streak-free",
-  },
+import { useEffect, useState } from "react";
+import axios from "axios";
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+const FALLBACK = [
+  { url: "/gallery/sunset-clean-01.jpeg",      label: "Pristine finish · White Rock, NM", span: "md:col-span-6 md:row-span-2" },
+  { url: "/gallery/sunset-clean-02.jpeg",      label: "After",                              span: "md:col-span-3" },
+  { url: "/gallery/in-progress-interior.jpeg", label: "In progress",                        span: "md:col-span-3" },
+  { url: "/gallery/water-fed-pole.jpeg",       label: "Pure-water pole",                    span: "md:col-span-3" },
+  { url: "/gallery/sunset-clean-01.jpeg",      label: "Streak-free",                        span: "md:col-span-3" },
+];
+
+const SPANS = [
+  "md:col-span-6 md:row-span-2",
+  "md:col-span-3",
+  "md:col-span-3",
+  "md:col-span-3",
+  "md:col-span-3",
+  "md:col-span-3",
+  "md:col-span-3",
 ];
 
 export default function Gallery() {
+  const [images, setImages] = useState(null);
+
+  useEffect(() => {
+    axios
+      .get(`${API}/gallery`)
+      .then((r) => setImages(r.data || []))
+      .catch(() => setImages([]));
+  }, []);
+
+  // While loading, render nothing extra — fallback rendered after load attempt
+  if (images === null) return null;
+
+  const items =
+    images.length > 0
+      ? images.map((img, i) => ({
+          url: img.data_url,
+          alt: img.caption || `Pristine Window Cleaning photo ${i + 1}`,
+          label: img.label || img.caption || "",
+          span: SPANS[i % SPANS.length],
+        }))
+      : FALLBACK.map((f) => ({ url: f.url, alt: f.label, label: f.label, span: f.span }));
+
   return (
     <section id="gallery" data-testid="gallery-section" className="py-24 md:py-32 bg-brand-50/50">
       <div className="max-w-7xl mx-auto px-6 md:px-12">
@@ -45,13 +57,12 @@ export default function Gallery() {
             </h2>
           </div>
           <p className="md:max-w-sm text-slate-600 leading-relaxed">
-            Every window we touch is hand-finished. Here's a glimpse of our recent
-            work around White Rock and Los Alamos.
+            Every window we touch is hand-finished. Here's a glimpse of our recent work around White Rock and Los Alamos.
           </p>
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-12 md:auto-rows-[220px] gap-4 reveal">
-          {IMAGES.map((img, i) => (
+          {items.map((img, i) => (
             <div
               key={i}
               data-testid={`gallery-image-${i}`}

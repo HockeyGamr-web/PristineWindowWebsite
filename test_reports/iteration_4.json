@@ -1,0 +1,36 @@
+{
+  "summary": "Full backend + frontend validation for the new Gallery and Reviews management features. Backend: 21/21 pytest passed (test_gallery_reviews.py) covering public GET /api/gallery + /api/reviews (no-auth, 200, list shape), admin POST /api/admin/gallery happy + invalid data_url 400 + missing X-Admin-Passcode 401, admin GET ordered by order ASC, PATCH gallery merged + 404, DELETE 204 + subsequent PATCH 404, admin POST /api/admin/reviews happy + rating>5 422 + rating<1 422 + text too short 422, published=false hidden from public but visible in admin, PATCH toggling published/featured + text update reflected in public list, PATCH 404, DELETE 204. Frontend: admin login → tab-gallery shows gallery-empty when no images, seed image via /api/admin/gallery → gallery-card-{id} renders, inline caption edit + gallery-save-{id} fires PATCH and value persists, gallery-delete-{id} → gallery-delete-confirm dialog → DELETE → empty state restored. tab-reviews → reviews-empty visible, add-review-btn opens review-form, fill author/location/star (review-star-4)/text → review-submit creates a review with rating=4, review-card-{id} renders, review-publish-{id} switch unpublishes (verified absent in public /api/reviews), review-feature-{id} switch toggles featured, review-author inline edit + review-save-{id} persists, review-delete-{id} → review-delete-confirm dialog → DELETE works. Public / page: with empty backend renders 5 fallback gallery-image-* and 4.2★ default testimonials; after seeding 1 image + 1 published 5★ review the gallery shows the admin image (TEST_chip label visible) and Testimonials section shows the admin review author and computed 5.0 average. Cleanup: 0 gallery + 0 reviews remaining; existing /admin bookings/quotes/settings flows untouched and were not exercised this iteration.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Hero (Index)", "issues": ["The '4.2 on Google · White Rock, NM' star badge in the hero is hardcoded and is independent of the Testimonials section's computed rating. Not a bug per spec, but worth noting: when a customer publishes only 5★ admin reviews, the hero badge still shows 4.2 even though the Testimonials average updates to 5.0. Consider sourcing the hero badge from the same /api/reviews avg, or document it as a static 'Google rating' to avoid confusion."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_gallery_reviews.py",
+    "/app/test_reports/pytest/pytest_iter4.xml"
+  ],
+  "action_items": [
+    "(Polish only) Decide whether the hero '4.2 on Google' badge should mirror the admin-managed reviews avg or stay as a static external rating label; if static, label it explicitly to avoid confusion when admin reviews diverge."
+  ],
+  "critical_code_review_comments": [
+    "server.py _validate_data_url enforces both 'data:image/' prefix (400) and MAX_IMAGE_BYTES=3,500,000 raw-length cap (400) — solid.",
+    "Gallery POST default order = (max+1) when None — sequential ordering is correct; admin GET sorts by order ASC.",
+    "Public GET /api/reviews filters {published: True} server-side — correct, hidden reviews never leak.",
+    "admin_update_review uses model_dump(exclude_unset=True) and explicitly preserves bool fields published/featured even when False — correct (toggle-off works).",
+    "_hydrate_dates handles both str and missing created_at — robust and excludes mongodb _id from all projections.",
+    "Models GalleryImageCreate/ReviewCreate/ReviewUpdate use proper Pydantic Field(min/max) constraints — yields 422 for invalid inputs (verified).",
+    "GalleryPanel client-side resize (MAX_LONG_EDGE=1600, JPEG 0.85) keeps images well under server cap — good defensive UX. File picker hidden under <label data-testid='upload-file-label'> wrapping <input data-testid='upload-file-input'> — accessible.",
+    "ReviewsPanel review-publish/-feature switches call onSave({published: v}) on every toggle — fine for low-volume admin use; consider debouncing if it becomes chatty."
+  ],
+  "updated_files": ["/app/backend/tests/test_gallery_reviews.py"],
+  "success_rate": {"backend": "100% (21/21 new + 28/28 prior)", "frontend": "100%"},
+  "test_credentials": "Admin passcode: pristine2025 (X-Admin-Passcode header or POST /api/admin/auth body).",
+  "seed_data_creation": "All TEST_-prefixed gallery images and reviews created during this run were deleted; verified gallery_left=0, reviews_left=0 at end. Public site is back to fallback state (5 stock photos + 4.2★ hardcoded 5 testimonials).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "New regression tests at /app/backend/tests/test_gallery_reviews.py — autouse module-level cleanup fixture deletes any TEST_-prefixed gallery/review docs it created. Public Gallery.jsx renders <img data-testid='gallery-image-{i}'> for both API and fallback content; Testimonials computes avg from /api/reviews when length>0 and falls back to 4.2★ + 5 hardcoded reviews otherwise. Admin tabs: tab-gallery + tab-reviews. Important quirk: hero hard-codes '4.2 on Google' badge separate from testimonials avg — not a bug, just worth knowing. For file-upload UI testing, prefer seeding via POST /api/admin/gallery with a tiny base64 PNG (data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=) — Playwright's file picker on the hidden input is reliable but the data-URL path is faster.",
+  "rca of the issue": "N/A — no functional issues found. Hero static 4.2★ badge note is cosmetic only."
+}

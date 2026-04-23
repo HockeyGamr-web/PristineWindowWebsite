@@ -15,6 +15,16 @@ export const makeAdminApi = (passcode) => {
     stats: () => axios.get(`${API}/admin/stats`, { headers }),
     getSettings: () => axios.get(`${API}/admin/settings`, { headers }),
     updateSettings: (body) => axios.patch(`${API}/admin/settings`, body, { headers }),
+    // Gallery
+    listGallery: () => axios.get(`${API}/admin/gallery`, { headers }),
+    createGalleryImage: (body) => axios.post(`${API}/admin/gallery`, body, { headers }),
+    updateGalleryImage: (id, body) => axios.patch(`${API}/admin/gallery/${id}`, body, { headers }),
+    deleteGalleryImage: (id) => axios.delete(`${API}/admin/gallery/${id}`, { headers }),
+    // Reviews
+    listReviews: () => axios.get(`${API}/admin/reviews`, { headers }),
+    createReview: (body) => axios.post(`${API}/admin/reviews`, body, { headers }),
+    updateReview: (id, body) => axios.patch(`${API}/admin/reviews/${id}`, body, { headers }),
+    deleteReview: (id) => axios.delete(`${API}/admin/reviews/${id}`, { headers }),
   };
 };
 

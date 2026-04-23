@@ -129,6 +129,63 @@ class SettingsUpdate(BaseModel):
     blocked_dates: Optional[List[str]] = None
 
 
+# ---------- Gallery / Reviews ----------
+MAX_IMAGE_BYTES = 3_500_000  # ~3.5MB raw base64
+
+
+class GalleryImageCreate(BaseModel):
+    caption: str = Field(default="", max_length=160)
+    label: str = Field(default="", max_length=40)
+    data_url: str = Field(..., description="data:image/...;base64,... URL")
+    order: Optional[int] = None
+
+
+class GalleryImageUpdate(BaseModel):
+    caption: Optional[str] = Field(default=None, max_length=160)
+    label: Optional[str] = Field(default=None, max_length=40)
+    order: Optional[int] = None
+
+
+class GalleryImage(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    caption: str = ""
+    label: str = ""
+    data_url: str
+    order: int = 0
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class ReviewCreate(BaseModel):
+    author_name: str = Field(..., min_length=1, max_length=80)
+    location: str = Field(default="", max_length=80)
+    rating: int = Field(..., ge=1, le=5)
+    text: str = Field(..., min_length=3, max_length=1200)
+    published: bool = True
+    featured: bool = False
+
+
+class ReviewUpdate(BaseModel):
+    author_name: Optional[str] = Field(default=None, min_length=1, max_length=80)
+    location: Optional[str] = Field(default=None, max_length=80)
+    rating: Optional[int] = Field(default=None, ge=1, le=5)
+    text: Optional[str] = Field(default=None, min_length=3, max_length=1200)
+    published: Optional[bool] = None
+    featured: Optional[bool] = None
+
+
+class Review(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    author_name: str
+    location: str = ""
+    rating: int
+    text: str
+    published: bool = True
+    featured: bool = False
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
 class AdminAuth(BaseModel):
     passcode: str
 
@@ -437,6 +494,127 @@ async def admin_update_settings(payload: SettingsUpdate, _: None = Depends(requi
         current.blocked_dates = sorted(set(clean_dates))
     await _save_settings(current)
     return current
+
+
+# ---------- Gallery (public + admin) ----------
+def _validate_data_url(data_url: str) -> None:
+    if not data_url.startswith("data:image/"):
+        raise HTTPException(status_code=400, detail="data_url must be an image data URL.")
+    if len(data_url) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=400, detail="Image too large. Please resize below ~2MB.")
+
+
+def _hydrate_dates(d: dict) -> dict:
+    for k in ("created_at",):
+        v = d.get(k)
+        if isinstance(v, str):
+            try:
+                d[k] = datetime.fromisoformat(v)
+            except ValueError:
+                d[k] = datetime.now(timezone.utc)
+    return d
+
+
+@api_router.get("/gallery", response_model=List[GalleryImage])
+async def public_list_gallery():
+    docs = await db.gallery_images.find({}, {"_id": 0}).sort("order", 1).to_list(200)
+    return [_hydrate_dates(d) for d in docs]
+
+
+@api_router.post("/admin/gallery", response_model=GalleryImage, status_code=201)
+async def admin_create_gallery_image(payload: GalleryImageCreate, _: None = Depends(require_admin)):
+    _validate_data_url(payload.data_url)
+    # Default order = max+1
+    if payload.order is None:
+        last = await db.gallery_images.find_one({}, {"order": 1, "_id": 0}, sort=[("order", -1)])
+        next_order = (last.get("order", 0) + 1) if last else 0
+    else:
+        next_order = payload.order
+    img = GalleryImage(
+        caption=payload.caption,
+        label=payload.label,
+        data_url=payload.data_url,
+        order=next_order,
+    )
+    doc = img.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    await db.gallery_images.insert_one(doc)
+    return img
+
+
+@api_router.patch("/admin/gallery/{image_id}", response_model=GalleryImage)
+async def admin_update_gallery_image(
+    image_id: str, payload: GalleryImageUpdate, _: None = Depends(require_admin)
+):
+    existing = await db.gallery_images.find_one({"id": image_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Image not found")
+    updates: Dict[str, Any] = {}
+    for k in ("caption", "label", "order"):
+        v = getattr(payload, k)
+        if v is not None:
+            updates[k] = v
+    if not updates:
+        raise HTTPException(status_code=400, detail="No fields to update")
+    await db.gallery_images.update_one({"id": image_id}, {"$set": updates})
+    merged = {**existing, **updates}
+    return _hydrate_dates(merged)
+
+
+@api_router.delete("/admin/gallery/{image_id}", status_code=204)
+async def admin_delete_gallery_image(image_id: str, _: None = Depends(require_admin)):
+    res = await db.gallery_images.delete_one({"id": image_id})
+    if res.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Image not found")
+    return None
+
+
+@api_router.get("/admin/gallery", response_model=List[GalleryImage])
+async def admin_list_gallery(_: None = Depends(require_admin)):
+    return await public_list_gallery()
+
+
+# ---------- Reviews (public + admin) ----------
+@api_router.get("/reviews", response_model=List[Review])
+async def public_list_reviews():
+    docs = await db.reviews.find({"published": True}, {"_id": 0}).sort("created_at", -1).to_list(200)
+    return [_hydrate_dates(d) for d in docs]
+
+
+@api_router.get("/admin/reviews", response_model=List[Review])
+async def admin_list_reviews(_: None = Depends(require_admin)):
+    docs = await db.reviews.find({}, {"_id": 0}).sort("created_at", -1).to_list(200)
+    return [_hydrate_dates(d) for d in docs]
+
+
+@api_router.post("/admin/reviews", response_model=Review, status_code=201)
+async def admin_create_review(payload: ReviewCreate, _: None = Depends(require_admin)):
+    review = Review(**payload.model_dump())
+    doc = review.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    await db.reviews.insert_one(doc)
+    return review
+
+
+@api_router.patch("/admin/reviews/{review_id}", response_model=Review)
+async def admin_update_review(review_id: str, payload: ReviewUpdate, _: None = Depends(require_admin)):
+    existing = await db.reviews.find_one({"id": review_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Review not found")
+    updates: Dict[str, Any] = {k: v for k, v in payload.model_dump(exclude_unset=True).items() if v is not None or k in ("published", "featured")}
+    if not updates:
+        raise HTTPException(status_code=400, detail="No fields to update")
+    await db.reviews.update_one({"id": review_id}, {"$set": updates})
+    merged = {**existing, **updates}
+    return _hydrate_dates(merged)
+
+
+@api_router.delete("/admin/reviews/{review_id}", status_code=204)
+async def admin_delete_review(review_id: str, _: None = Depends(require_admin)):
+    res = await db.reviews.delete_one({"id": review_id})
+    if res.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Review not found")
+    return None
 
 
 app.include_router(api_router)

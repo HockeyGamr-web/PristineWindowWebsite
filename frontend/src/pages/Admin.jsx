@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import {
   Lock, LogOut, Sparkles, CalendarCheck2, Mail, RefreshCw, Inbox,
   CalendarClock, TrendingUp, CheckCheck, Settings as SettingsIcon,
+  Image as ImageIcon, MessageSquareQuote,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import BookingsTable from "@/components/admin/BookingsTable";
 import QuotesTable from "@/components/admin/QuotesTable";
 import SettingsPanel from "@/components/admin/SettingsPanel";
+import GalleryPanel from "@/components/admin/GalleryPanel";
+import ReviewsPanel from "@/components/admin/ReviewsPanel";
 import { makeAdminApi } from "@/lib/adminApi";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -197,6 +200,14 @@ export default function Admin() {
               <SettingsIcon className="h-4 w-4 mr-1.5" />
               Calendar &amp; slots
             </TabsTrigger>
+            <TabsTrigger value="gallery" data-testid="tab-gallery" className="rounded-full px-5 data-[state=active]:bg-brand-500 data-[state=active]:text-white">
+              <ImageIcon className="h-4 w-4 mr-1.5" />
+              Gallery
+            </TabsTrigger>
+            <TabsTrigger value="reviews" data-testid="tab-reviews" className="rounded-full px-5 data-[state=active]:bg-brand-500 data-[state=active]:text-white">
+              <MessageSquareQuote className="h-4 w-4 mr-1.5" />
+              Reviews
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="bookings" className="mt-6">
@@ -209,6 +220,14 @@ export default function Admin() {
 
           <TabsContent value="settings" className="mt-6">
             <SettingsPanel api={api} />
+          </TabsContent>
+
+          <TabsContent value="gallery" className="mt-6">
+            <GalleryPanel api={api} />
+          </TabsContent>
+
+          <TabsContent value="reviews" className="mt-6">
+            <ReviewsPanel api={api} />
           </TabsContent>
         </Tabs>
       </main>
