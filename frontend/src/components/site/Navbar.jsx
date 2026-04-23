@@ -4,11 +4,22 @@ import { Button } from "@/components/ui/button";
 
 const navLinks = [
   { label: "Services", href: "#services" },
-  { label: "Book Now", href: "#booking" },
-  { label: "Get a Quote", href: "#booking?mode=quote" },
+  { label: "Book Now", href: "#booking", mode: "booking" },
+  { label: "Get a Quote", href: "#booking", mode: "quote" },
   { label: "Gallery", href: "#gallery" },
   { label: "Reviews", href: "#reviews" },
 ];
+
+const handleNavClick = (e, link) => {
+  if (link.mode) {
+    e.preventDefault();
+    document.querySelector("#booking")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    // Let the scroll begin before we swap modes so the user sees the transition
+    setTimeout(() => {
+      window.dispatchEvent(new CustomEvent("booking-mode", { detail: link.mode }));
+    }, 50);
+  }
+};
 
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
@@ -51,9 +62,10 @@ export default function Navbar() {
         <nav className="hidden md:flex items-center gap-9">
           {navLinks.map((l) => (
             <a
-              key={l.href}
+              key={l.label}
               href={l.href}
-              data-testid={`nav-link-${l.label.toLowerCase().replace(" ", "-")}`}
+              onClick={(e) => handleNavClick(e, l)}
+              data-testid={`nav-link-${l.label.toLowerCase().replace(/ /g, "-")}`}
               className="text-sm font-semibold text-slate-700 hover:text-brand-600 transition-colors relative after:absolute after:bottom-[-6px] after:left-0 after:h-[2px] after:w-0 after:bg-brand-500 hover:after:w-full after:transition-all"
             >
               {l.label}
@@ -94,10 +106,13 @@ export default function Navbar() {
           <div className="px-6 py-6 flex flex-col gap-4">
             {navLinks.map((l) => (
               <a
-                key={l.href}
+                key={l.label}
                 href={l.href}
                 className="text-base font-semibold text-slate-800"
-                onClick={() => setOpen(false)}
+                onClick={(e) => {
+                  handleNavClick(e, l);
+                  setOpen(false);
+                }}
               >
                 {l.label}
               </a>

@@ -107,8 +107,15 @@ export default function Hero() {
 
           {/* Quote escape hatch */}
           <a
-            href="#booking?mode=quote"
+            href="#booking"
             data-testid="hero-quote-link"
+            onClick={(e) => {
+              e.preventDefault();
+              document.querySelector("#booking")?.scrollIntoView({ behavior: "smooth", block: "start" });
+              setTimeout(() => {
+                window.dispatchEvent(new CustomEvent("booking-mode", { detail: "quote" }));
+              }, 50);
+            }}
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 hover:text-brand-700 self-start"
           >
             Not ready yet? Get a free quote

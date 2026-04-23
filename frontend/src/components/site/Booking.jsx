@@ -75,19 +75,29 @@ export default function Booking() {
       );
   }, []);
 
-  // Deep-link support: `#booking?mode=quote&name=...&email=...` pre-fills the quote tab
+  // Deep-link support: `?mode=quote#booking` pre-fills the quote tab; optional prefill params
   useEffect(() => {
-    const hash = window.location.hash || "";
-    const q = hash.includes("?") ? new URLSearchParams(hash.split("?")[1]) : null;
-    if (!q) return;
-    if (q.get("mode") === "quote") setMode("quote");
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("mode") === "quote") setMode("quote");
     setQuoteForm((f) => ({
       ...f,
-      name: q.get("name") || f.name,
-      email: q.get("email") || f.email,
-      phone: q.get("phone") || f.phone,
-      address: q.get("address") || f.address,
+      name: params.get("name") || f.name,
+      email: params.get("email") || f.email,
+      phone: params.get("phone") || f.phone,
+      address: params.get("address") || f.address,
     }));
+  }, []);
+
+  // In-page links can dispatch a CustomEvent('booking-mode', { detail: 'quote' | 'booking' })
+  useEffect(() => {
+    const onMode = (e) => {
+      if (e.detail === "booking" || e.detail === "quote") {
+        setMode(e.detail);
+        setSuccess(null);
+      }
+    };
+    window.addEventListener("booking-mode", onMode);
+    return () => window.removeEventListener("booking-mode", onMode);
   }, []);
 
   const updateBooking = (field) => (e) =>
