@@ -124,13 +124,19 @@ export default function BookingsTable({ bookings, api, onChange }) {
         admin_notes: draft.admin_notes,
         notify_customer: false,
       });
-      await api.requestReview(selected.id);
-      toast.success("Marked completed and review request sent.");
+      try {
+        await api.requestReview(selected.id);
+        toast.success("Marked completed and review request sent.");
+        setSelected(null);
+      } catch (err) {
+        const msg = err?.response?.data?.detail || "Couldn't send review request.";
+        toast.warning(`Marked completed, but the review request failed: ${msg}`);
+        // Leave the sheet open so the user can address the issue
+      }
       onChange();
-      setSelected(null);
     } catch (err) {
-      const msg = err?.response?.data?.detail || "Could not complete that action.";
-      toast.error(typeof msg === "string" ? msg : "Could not complete that action.");
+      const msg = err?.response?.data?.detail || "Could not mark as completed.";
+      toast.error(typeof msg === "string" ? msg : "Could not mark as completed.");
     } finally {
       setCompletingAndAsking(false);
     }
