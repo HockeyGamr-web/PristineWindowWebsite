@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { format, parseISO } from "date-fns";
-import { Plus, Trash2, Save, Calendar as CalendarLucide, Clock4, CalendarX2 } from "lucide-react";
+import { Plus, Trash2, Save, Calendar as CalendarLucide, Clock4, CalendarX2, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,6 +24,7 @@ export default function SettingsPanel({ api }) {
   const [slots, setSlots] = useState([]);
   const [weekly, setWeekly] = useState({});
   const [blocked, setBlocked] = useState([]); // array of YYYY-MM-DD
+  const [googleReviewUrl, setGoogleReviewUrl] = useState("");
 
   const load = async () => {
     setLoading(true);
@@ -32,6 +33,7 @@ export default function SettingsPanel({ api }) {
       setSlots(r.data.time_slots || []);
       setWeekly(r.data.weekly_schedule || {});
       setBlocked(r.data.blocked_dates || []);
+      setGoogleReviewUrl(r.data.google_review_url || "");
     } catch (e) {
       toast.error("Failed to load settings.");
     } finally {
@@ -86,6 +88,7 @@ export default function SettingsPanel({ api }) {
         time_slots: slots.map((s) => ({ value: s.value.trim(), label: s.label.trim() })),
         weekly_schedule: weekly,
         blocked_dates: blocked,
+        google_review_url: googleReviewUrl.trim(),
       });
       toast.success("Settings saved.");
       load();
@@ -233,6 +236,41 @@ export default function SettingsPanel({ api }) {
               </div>
             )}
           </div>
+        </div>
+      </section>
+
+      {/* Google review link */}
+      <section className="bg-white border border-slate-100 rounded-3xl p-8">
+        <div className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] font-semibold text-brand-600 mb-1">
+          <Star className="h-4 w-4" /> Review requests
+        </div>
+        <h3 className="font-heading text-2xl font-black tracking-tight text-slate-900">
+          Your Google review link
+        </h3>
+        <p className="text-sm text-slate-500 mt-1 max-w-2xl">
+          Paste your Google Business review URL. When a booking is marked <strong>completed</strong>,
+          you can send a one-click "Ask for a review" email + SMS to the customer with this link.
+          Find yours in Google Business Profile → Get more reviews → Share review form.
+        </p>
+        <div className="mt-5 max-w-2xl">
+          <Label className="text-xs uppercase tracking-[0.2em] font-semibold text-slate-500">Review URL</Label>
+          <Input
+            data-testid="google-review-url"
+            value={googleReviewUrl}
+            onChange={(e) => setGoogleReviewUrl(e.target.value)}
+            placeholder="https://g.page/r/.../review"
+            className="mt-2 h-11 rounded-xl"
+          />
+          {googleReviewUrl && (
+            <a
+              href={googleReviewUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 mt-2 text-xs font-semibold text-brand-600 hover:text-brand-700"
+            >
+              <Star className="h-3 w-3" /> Preview link →
+            </a>
+          )}
         </div>
       </section>
 

@@ -130,6 +130,46 @@ async def send_customer_cancellation(booking: dict, reason: str = "") -> None:
     )
 
 
+async def send_review_request(booking: dict, review_url: str) -> None:
+    """Ask a customer to leave a Google review after a completed service."""
+    if not review_url:
+        logger.warning("Review request skipped — google_review_url not set.")
+        return
+    first_name = (booking.get("name") or "").split(" ")[0] or "there"
+    subject = "Loved our work? Would you share a quick review?"
+    html = f"""
+    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a;">
+      <h2 style="color:#0ea5e9;margin:0 0 12px;">Thanks for choosing Pristine</h2>
+      <p style="margin:0 0 16px;color:#475569;">
+        Hi {first_name}, it was a pleasure cleaning your windows at {booking.get('address', 'your home')}.
+      </p>
+      <p style="margin:0 0 20px;color:#475569;">
+        If we earned a pristine finish, would you mind sharing a quick review on Google?
+        It takes 30 seconds — and it helps neighbors find us.
+      </p>
+      <p style="margin:24px 0;">
+        <a href="{review_url}"
+           style="display:inline-block;background:#0ea5e9;color:#ffffff;text-decoration:none;
+                  padding:14px 28px;border-radius:999px;font-weight:600;">
+          ⭐ Leave a Google review
+        </a>
+      </p>
+      <p style="color:#64748b;font-size:13px;">
+        If something wasn't perfect, reply to this email or call (505) 412-2300 — we'll make it right.
+      </p>
+      <p style="margin-top:16px;color:#64748b;font-size:12px;">— Pristine Window Cleaning LLC</p>
+    </div>
+    """
+    body = (
+        f"Pristine Window Cleaning: thanks for choosing us, {first_name}! "
+        f"If we earned it, we'd love a quick Google review: {review_url}"
+    )
+    await asyncio.gather(
+        _send_email(booking.get("email", ""), subject, html),
+        _send_sms(booking.get("phone", ""), body),
+    )
+
+
 # ---------- Formatters for owner notification ----------
 def format_booking_email(booking: dict) -> tuple[str, str]:
     subject = f"New booking — {booking['name']} on {booking['service_date']}"

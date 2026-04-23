@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import {
-  Mail, Phone, MapPin, Calendar as CalendarLucide, Clock, Trash2, Save, Send, X,
+  Mail, Phone, MapPin, Calendar as CalendarLucide, Clock, Trash2, Save, Send, X, Star, CheckCircle2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -94,6 +94,23 @@ export default function BookingsTable({ bookings, api, onChange }) {
       onChange();
     } catch (e) {
       toast.error("Delete failed.");
+    }
+  };
+
+  const [requestingReview, setRequestingReview] = useState(false);
+  const requestReview = async () => {
+    if (!selected) return;
+    setRequestingReview(true);
+    try {
+      await api.requestReview(selected.id);
+      toast.success("Review request sent to the customer.");
+      onChange();
+      setSelected((curr) => (curr ? { ...curr, review_requested_at: new Date().toISOString() } : curr));
+    } catch (err) {
+      const msg = err?.response?.data?.detail || "Could not send review request.";
+      toast.error(typeof msg === "string" ? msg : "Could not send review request.");
+    } finally {
+      setRequestingReview(false);
     }
   };
 
@@ -297,6 +314,47 @@ export default function BookingsTable({ bookings, api, onChange }) {
                     </div>
                   </Label>
                 </div>
+
+                {/* Ask for review — only after completion */}
+                {selected.status === "completed" && (
+                  <div
+                    data-testid="detail-review-request-block"
+                    className="flex items-start gap-3 p-4 rounded-xl bg-amber-50/60 border border-amber-100"
+                  >
+                    <Star className="h-5 w-5 text-amber-500 mt-0.5 flex-shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <div className="font-semibold text-slate-900 flex items-center gap-2">
+                        Ask for a Google review
+                        {selected.review_requested_at && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5">
+                            <CheckCircle2 className="h-3 w-3" />
+                            Sent
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-slate-600 mt-1">
+                        {selected.review_requested_at
+                          ? `Sent ${fmtDate(selected.review_requested_at)}. You can re-send anytime.`
+                          : "Sends a templated email + SMS with your Google review link. Set the link in Settings → Review requests."}
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={requestReview}
+                        disabled={requestingReview}
+                        data-testid="detail-request-review-btn"
+                        className="mt-3 rounded-full bg-amber-500 hover:bg-amber-600 text-white"
+                      >
+                        <Star className="h-3.5 w-3.5 mr-1.5" />
+                        {requestingReview
+                          ? "Sending…"
+                          : selected.review_requested_at
+                          ? "Re-send request"
+                          : "Ask for review"}
+                      </Button>
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex flex-wrap gap-3 pt-4">
                   <Button

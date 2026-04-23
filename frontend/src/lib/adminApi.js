@@ -9,6 +9,7 @@ export const makeAdminApi = (passcode) => {
     listBookings: () => axios.get(`${API}/admin/bookings`, { headers }),
     updateBooking: (id, body) => axios.patch(`${API}/admin/bookings/${id}`, body, { headers }),
     deleteBooking: (id) => axios.delete(`${API}/admin/bookings/${id}`, { headers }),
+    requestReview: (id) => axios.post(`${API}/admin/bookings/${id}/request_review`, {}, { headers }),
     listQuotes: () => axios.get(`${API}/admin/quotes`, { headers }),
     updateQuote: (id, body) => axios.patch(`${API}/admin/quotes/${id}`, body, { headers }),
     deleteQuote: (id) => axios.delete(`${API}/admin/quotes/${id}`, { headers }),

@@ -18,6 +18,7 @@ from notifications import (
     format_booking_sms,
     send_customer_confirmation,
     send_customer_cancellation,
+    send_review_request,
 )
 
 
@@ -69,6 +70,7 @@ class Booking(BaseModel):
     notes: str = ""
     status: str = "pending"
     admin_notes: str = ""
+    review_requested_at: Optional[datetime] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: Optional[datetime] = None
 
@@ -121,12 +123,14 @@ class Settings(BaseModel):
     time_slots: List[TimeSlot] = Field(default_factory=lambda: [TimeSlot(**s) for s in DEFAULT_TIME_SLOTS])
     weekly_schedule: Dict[str, bool] = Field(default_factory=lambda: dict(DEFAULT_WEEKLY))
     blocked_dates: List[str] = Field(default_factory=list)  # YYYY-MM-DD
+    google_review_url: str = ""
 
 
 class SettingsUpdate(BaseModel):
     time_slots: Optional[List[TimeSlot]] = None
     weekly_schedule: Optional[Dict[str, bool]] = None
     blocked_dates: Optional[List[str]] = None
+    google_review_url: Optional[str] = None
 
 
 # ---------- Gallery / Reviews ----------
@@ -284,7 +288,7 @@ async def create_booking(payload: BookingCreate, background_tasks: BackgroundTas
 async def list_bookings():
     docs = await db.bookings.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
     for d in docs:
-        for k in ("created_at", "updated_at"):
+        for k in ("created_at", "updated_at", "review_requested_at"):
             if isinstance(d.get(k), str):
                 try:
                     d[k] = datetime.fromisoformat(d[k])
@@ -385,6 +389,33 @@ async def admin_delete_booking(booking_id: str, _: None = Depends(require_admin)
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Booking not found")
     return None
+
+
+@api_router.post("/admin/bookings/{booking_id}/request_review")
+async def admin_request_review(
+    booking_id: str,
+    background_tasks: BackgroundTasks,
+    _: None = Depends(require_admin),
+):
+    existing = await db.bookings.find_one({"id": booking_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Booking not found")
+
+    settings = await _get_settings()
+    review_url = (settings.google_review_url or "").strip()
+    if not review_url:
+        raise HTTPException(
+            status_code=400,
+            detail="Set your Google review link in Settings → Review requests first.",
+        )
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    await db.bookings.update_one(
+        {"id": booking_id},
+        {"$set": {"review_requested_at": now_iso, "updated_at": now_iso}},
+    )
+    background_tasks.add_task(send_review_request, existing, review_url)
+    return {"ok": True, "review_requested_at": now_iso}
 
 
 @api_router.get("/admin/quotes", response_model=List[Quote])
@@ -492,6 +523,11 @@ async def admin_update_settings(payload: SettingsUpdate, _: None = Depends(requi
             except ValueError:
                 raise HTTPException(status_code=400, detail=f"Invalid blocked date: {s}")
         current.blocked_dates = sorted(set(clean_dates))
+    if payload.google_review_url is not None:
+        url = payload.google_review_url.strip()
+        if url and not (url.startswith("http://") or url.startswith("https://")):
+            raise HTTPException(status_code=400, detail="google_review_url must be a full http(s) URL.")
+        current.google_review_url = url
     await _save_settings(current)
     return current
 
