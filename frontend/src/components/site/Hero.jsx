@@ -88,7 +88,7 @@ export default function Hero() {
               className="rounded-full bg-brand-500 hover:bg-brand-600 text-white px-8 h-14 text-base font-semibold shadow-md hover:-translate-y-0.5 hover:shadow-lg transition-all"
             >
               <a href="#booking" className="inline-flex items-center gap-2">
-                Request a Quote
+                Book a cleaning
                 <ArrowRight className="h-4 w-4" />
               </a>
             </Button>
@@ -104,6 +104,16 @@ export default function Hero() {
               </a>
             </Button>
           </div>
+
+          {/* Quote escape hatch */}
+          <a
+            href="#booking?mode=quote"
+            data-testid="hero-quote-link"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 hover:text-brand-700 self-start"
+          >
+            Not ready yet? Get a free quote
+            <ArrowRight className="h-3.5 w-3.5" />
+          </a>
 
           {/* Quick trust row */}
           <div className="flex flex-wrap items-center gap-x-8 gap-y-3 pt-4 text-sm text-slate-600">
